@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบส่งพิกัดรถเมล์อัตโนมัติ</title>
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #eef2f3; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .container { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; width: 350px; }
+        h2 { color: #333; margin-bottom: 20px; }
+        input { width: 100%; padding: 12px; margin-bottom: 20px; border: 2px solid #ddd; border-radius: 10px; font-size: 16px; box-sizing: border-box; }
+        .btn { width: 100%; padding: 15px; background-color: #007bff; color: white; border: none; border-radius: 10px; font-size: 18px; cursor: pointer; font-weight: bold; }
+        .btn:disabled { background-color: #ccc; }
+        #status { margin-top: 20px; font-size: 14px; color: #666; }
+        .location-info { font-size: 12px; color: #888; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📍 ส่งพิกัดรถปัจจุบัน</h2>
+    <input type="text" id="busLine" placeholder="พิมพ์หมายเลขสายรถที่นี่...">
+    <button class="btn" id="sendBtn" onclick="sendLocation()">ส่งตำแหน่งทันที</button>
+    <div id="status">กดปุ่มเพื่อเริ่มส่งข้อมูล</div>
+    <div id="coords" class="location-info"></div>
+</div>
+
+<script>
+    function sendLocation() {
+        const busLine = document.getElementById('busLine').value;
+        const status = document.getElementById('status');
+        const coords = document.getElementById('coords');
+        const btn = document.getElementById('sendBtn');
+
+        if (!busLine) {
+            alert("กรุณาระบุสายรถก่อนส่งครับ");
+            return;
+        }
+
+        btn.disabled = true;
+        status.innerHTML = "🔄 กำลังค้นหาสัญญาณ GPS...";
+
+        // คำสั่งดึงพิกัดจากอุปกรณ์
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    coords.innerHTML = `พิกัดที่พบ: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+                    status.innerHTML = "🚀 กำลังส่งข้อมูลไปที่ Google Sheet...";
+
+                    const data = {
+                        busLine: busLine,
+                        lat: lat,
+                        lng: lng
+                    };
+
+                    // --- https://script.google.com/macros/s/AKfycbzYIK_rHKQIUBRxFxMunGGdcTlYzswM_dicam1ngKZ-fzMbE6p6kSHCEp_SRZ6BVoFL/exec ---
+                    const scriptURL = 'https://script.google.com/macros/s/AKfycbzYIK_rHKQIUBRxFxMunGGdcTlYzswM_dicam1ngKZ-fzMbE6p6kSHCEp_SRZ6BVoFL/exec';
+
+                    fetch(scriptURL, {
+                        method: 'POST',
+                        mode: 'no-cors', // สำคัญ: เพื่อไม่ให้ติดปัญหาเรื่องความปลอดภัยเบื้องต้น
+                        cache: 'no-cache',
+                        body: JSON.stringify(data)
+                    })
+                    .then(() => {
+                        status.innerHTML = "✅ ส่งข้อมูลสำเร็จเรียบร้อย!";
+                        btn.disabled = false;
+                        // ล้างค่าพิกัดหลังจากผ่านไป 3 วินาที
+                        setTimeout(() => { coords.innerHTML = ""; status.innerHTML = "รอการส่งครั้งต่อไป..."; }, 3000);
+                    })
+                    .catch(err => {
+                        status.innerHTML = "❌ เกิดข้อผิดพลาดในการส่ง";
+                        btn.disabled = false;
+                    });
+                },
+                (error) => {
+                    btn.disabled = false;
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            status.innerHTML = "❌ คุณปฏิเสธการเข้าถึงพิกัด";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            status.innerHTML = "❌ ไม่พบข้อมูลตำแหน่งปัจจุบัน";
+                            break;
+                        default:
+                            status.innerHTML = "❌ เกิดข้อผิดพลาดเกี่ยวกับ GPS";
+                    }
+                },
+                { enableHighAccuracy: true } // ขอพิกัดที่มีความแม่นยำสูง
+            );
+        } else {
+            status.innerHTML = "❌ เครื่องนี้ไม่รองรับการดึงพิกัด";
+        }
+    }
+</script>
+
+</body>
+</html>
